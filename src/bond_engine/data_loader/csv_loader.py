@@ -19,10 +19,10 @@ from bond_engine.domain.enums import (
     BondType,
     BusinessDayConvention,
     CalendarName,
-    DayCountConvention,
+    parse_day_count,
 )
 from bond_engine.domain.exceptions import DataLoadError
-from bond_engine.domain.models import Bond
+from bond_engine.domain.models import Bond, normalize_coupon_rate
 from bond_engine.market_data.yield_curves import CurvePoint
 
 
@@ -43,12 +43,12 @@ def bond_from_mapping(m: dict[str, Any]) -> Bond:
     return Bond(
         bond_id=str(get("bond_id") or get("id") or get("bondId") or ""),
         face_value=parse_float(get("face_value", 100.0), "face_value", 100.0),
-        coupon_rate=parse_float(get("coupon_rate", 0.0), "coupon_rate", 0.0),
+        coupon_rate=_coupon_rate(get("coupon_rate", 0.0)),
         issue_date=parse_date(get("issue_date"), "issue_date") or _require(get("issue_date"), "issue_date"),
         settlement_date=parse_date(get("settlement_date"), "settlement_date"),
         maturity_date=parse_date(get("maturity_date"), "maturity_date") or _require(get("maturity_date"), "maturity_date"),
         coupon_frequency=parse_frequency(get("coupon_frequency", 2)),
-        day_count=parse_enum(DayCountConvention, get("day_count", "ACT/ACT ISDA"), DayCountConvention.ACT_ACT_ISDA),
+        day_count=_parse_day_count_safe(get("day_count", "ACT/ACT ISDA")),
         business_day_convention=parse_enum(
             BusinessDayConvention, get("business_day_convention", "Modified Following"),
             BusinessDayConvention.MODIFIED_FOLLOWING,
@@ -59,6 +59,25 @@ def bond_from_mapping(m: dict[str, Any]) -> Bond:
         currency=str(get("currency", "USD")),
         bond_type=parse_enum(BondType, get("bond_type", "FixedRate"), BondType.FIXED_RATE),
     )
+
+
+def _coupon_rate(value):
+    """Parse coupon_rate accepting decimals, percents, and '5%' strings."""
+    if isinstance(value, str) and value.strip().endswith("%"):
+        try:
+            return normalize_coupon_rate(value)
+        except ValueError as exc:
+            raise DataLoadError(str(exc)) from exc
+    return normalize_coupon_rate(parse_float(value, "coupon_rate", 0.0))
+
+
+def _parse_day_count_safe(value):
+    if value is None or str(value).strip() == "":
+        return parse_day_count("ACT/ACT ISDA")
+    try:
+        return parse_day_count(value)
+    except ValueError as exc:
+        raise DataLoadError(str(exc)) from exc
 
 
 def _require(value: Any, field: str):

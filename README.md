@@ -78,7 +78,7 @@ Python.
 |---|---|
 | Bond types | FixedRate, ZeroCoupon (others rejected with a clear error) |
 | Frequencies | Annual, Semiannual, Quarterly, Monthly |
-| Day counts | ACT/ACT ISDA, ACT/ACT ICMA, ACT/360, ACT/365 Fixed, 30/360 US, 30E/360 European |
+| Day counts | ACT/ACT ISDA, ACT/ACT ICMA, ACT/360, ACT/365 Fixed, 30/360 US, 30E/360 European — plus aliases (ACT/365F, 30/360, 30E/360, ICMA, …) accepted everywhere |
 | Business-day | Following, Modified Following, Preceding, Modified Preceding, Unadjusted |
 | Calendars | None, WeekendsOnly, USSettlement (approx. federal holidays), TARGET |
 | Schedules | Regular periods, short/long first & last coupons, forward/backward generation, EOM rules |
@@ -193,6 +193,9 @@ the core engine does not depend on it and works without it.
 
 ## Limitations and assumptions
 
+- **Coupon rate units:** `coupon_rate` accepts a decimal fraction (`0.05`)
+  or a percentage (`5.0`, `"5%"`). Values with |x| > 1 are divided by 100;
+  values in [0, 1] are used as-is. Normalization is applied exactly once.
 - Only fixed-rate coupon and zero-coupon bonds. Floating-rate, callable and
   puttable bonds are rejected with `UnsupportedFeatureError` rather than
   silently mispriced.

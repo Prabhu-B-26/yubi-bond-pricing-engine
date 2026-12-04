@@ -55,3 +55,31 @@ class Bond:
 
     def is_zero_coupon(self) -> bool:
         return self.bond_type == BondType.ZERO_COUPON or self.coupon_rate == 0.0
+
+
+def normalize_coupon_rate(value) -> float:
+    """Normalize a coupon-rate input to a decimal fraction.
+
+    Accepted inputs:
+      - decimal fractions: 0.05 -> 0.05 (values in [0, 1])
+      - percentage values: 5.0 -> 0.05, 6.25 -> 0.0625 (values > 1)
+      - strings with optional '%': "5%", " 6.25 " -> percent
+
+    Rule: |x| > 1 is interpreted as a percentage and divided by 100;
+    |x| <= 1 is already a decimal fraction and used as-is. This is applied
+    exactly once — never double-convert.
+    """
+    if isinstance(value, str):
+        s = value.strip()
+        pct = s.endswith("%")
+        if pct:
+            s = s[:-1].strip()
+        try:
+            x = float(s)
+        except ValueError:
+            raise ValueError(f"invalid coupon_rate: {value!r}")
+        if pct:
+            return x / 100.0
+        return x / 100.0 if abs(x) > 1.0 else x
+    x = float(value)
+    return x / 100.0 if abs(x) > 1.0 else x

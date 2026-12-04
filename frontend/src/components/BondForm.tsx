@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { BondSpec } from '../types';
+import { normalizeCouponRate } from '../utils';
 
 export interface BondFormState {
   bond: BondSpec;
@@ -56,7 +57,7 @@ export function BondForm({
           <input type="number" value={b.face_value} onChange={(e) => set('face_value', +e.target.value)} />
         </div>
         <div>
-          <label>Coupon Rate (decimal, e.g. 0.05)</label>
+          <label>Coupon Rate (% or decimal, e.g. 5 or 0.05)</label>
           <input type="number" step="0.001" value={b.coupon_rate} onChange={(e) => set('coupon_rate', +e.target.value)} />
         </div>
       </div>
@@ -121,7 +122,11 @@ export function BondForm({
           <input type="number" step="0.01" value={yieldPct} onChange={(e) => setYieldPct(e.target.value)} />
         </div>
       </div>
-      <button className="primary" onClick={() => onSubmit({ bond: b, yieldPct })}>{submitLabel}</button>
+      <button className="primary" onClick={() => {
+        // normalize coupon once: percent (>1) -> decimal; decimals pass through
+        const normalized = { ...b, coupon_rate: normalizeCouponRate(b.coupon_rate) };
+        onSubmit({ bond: normalized, yieldPct });
+      }}>{submitLabel}</button>
     </div>
   );
 }

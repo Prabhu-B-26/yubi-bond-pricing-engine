@@ -72,7 +72,8 @@ bonds, yield-curve points, or demand observations. Returns the detected
 
 ## BondSpec fields
 
-`bond_id`*, `face_value` (default 100), `coupon_rate` (decimal),
+`bond_id`*, `face_value` (default 100), `coupon_rate` (decimal `0.05` or
+percent `5.0`; |x|>1 → /100),
 `issue_date`*, `maturity_date`*, `settlement_date`, `coupon_frequency`
 (1/2/4/12), `day_count`, `business_day_convention`, `calendar`,
 `first_coupon_date`, `last_coupon_date`, `currency`, `bond_type`

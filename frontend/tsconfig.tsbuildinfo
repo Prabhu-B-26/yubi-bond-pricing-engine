@@ -1,1 +1,1 @@
-{"root":["./src/app.tsx","./src/main.tsx","./src/components/bondform.tsx","./src/services/api.ts","./src/types/index.ts"],"version":"5.9.3"}
+{"root":["./src/app.tsx","./src/main.tsx","./src/utils.ts","./src/components/bondform.tsx","./src/services/api.ts","./src/types/index.ts"],"version":"5.9.3"}

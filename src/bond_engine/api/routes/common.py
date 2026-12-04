@@ -11,9 +11,9 @@ from bond_engine.domain.enums import (
     BusinessDayConvention,
     CalendarName,
     CouponFrequency,
-    DayCountConvention,
+    parse_day_count,
 )
-from bond_engine.domain.models import Bond
+from bond_engine.domain.models import Bond, normalize_coupon_rate
 from bond_engine.market_data.yield_curves import CurvePoint, ZeroCurve
 from bond_engine.pricing.bond_pricer import PriceResult
 from bond_engine.schedules.cashflows import CashFlow
@@ -24,12 +24,12 @@ def spec_to_bond(spec: BondSpec) -> Bond:
     return Bond(
         bond_id=spec.bond_id,
         face_value=spec.face_value,
-        coupon_rate=spec.coupon_rate,
+        coupon_rate=normalize_coupon_rate(spec.coupon_rate),
         issue_date=spec.issue_date,
         settlement_date=spec.settlement_date,
         maturity_date=spec.maturity_date,
         coupon_frequency=CouponFrequency(spec.coupon_frequency),
-        day_count=DayCountConvention(spec.day_count),
+        day_count=parse_day_count(spec.day_count),
         business_day_convention=BusinessDayConvention(spec.business_day_convention),
         calendar=CalendarName(spec.calendar),
         first_coupon_date=spec.first_coupon_date,

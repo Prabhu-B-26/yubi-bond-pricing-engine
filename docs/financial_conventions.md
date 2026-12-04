@@ -19,6 +19,19 @@ Let `d1 <= d2` be dates; fractions are year fractions.
 | 30/360 US | 30·Δy + 30·Δm + Δd(US-adjusted) / 360; d1=31 or Feb-EOM→30; d2=31→30 only if d1=30 |
 | 30E/360 | min(d,30) for both dates; 30·Δy + 30·Δm + Δd / 360 |
 
+Common aliases are accepted everywhere (`ACT/365F`, `ACT/365`, `30/360`,
+`30E/360`, `30/360 Bond Basis`, `30E/360 Eurobond`, `ACT/ACT-ICMA`,
+`ICMA`, `ISDA`, …) — see `DAY_COUNT_ALIASES` in
+`src/bond_engine/domain/enums.py`.
+
+## Coupon-rate units
+
+`coupon_rate` accepts a decimal fraction (`0.05`) or a percentage
+(`5.0`, `"5%"`). Values with |x| > 1 are divided by 100; values in
+[0, 1] are used as-is. Normalization is applied exactly once
+(`normalize_coupon_rate` in `src/bond_engine/domain/models.py`) and is
+shared by the REST API, CSV loader, and JSON loader.
+
 ## Coupon schedule
 
 - Coupon dates are generated **backward from maturity** in steps of

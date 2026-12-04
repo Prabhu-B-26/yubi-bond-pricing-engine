@@ -11,7 +11,11 @@ from pydantic import BaseModel, Field, field_validator
 class BondSpec(BaseModel):
     bond_id: str = Field(..., min_length=1)
     face_value: float = Field(100.0, gt=0)
-    coupon_rate: float = Field(0.0, ge=0, le=1.0)
+    coupon_rate: float = Field(
+        0.0, ge=0, le=100.0,
+        description="Annual coupon rate. Decimal fraction (0.05) or percent (5.0); "
+        "values > 1 are divided by 100. Strings like '5%' also accepted via loaders.",
+    )
     issue_date: date
     settlement_date: Optional[date] = None
     maturity_date: date

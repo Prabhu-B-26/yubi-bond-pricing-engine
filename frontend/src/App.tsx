@@ -4,6 +4,7 @@ import {
   Scatter, ScatterChart, Tooltip, XAxis, YAxis,
 } from 'recharts';
 import { BondForm, DEFAULT_BOND, type BondFormState } from './components/BondForm';
+import { normalizeCouponRate } from './utils';
 import * as api from './services/api';
 import type { BondSpec, CashflowRow, CurveInfo, ElasticityResult, PriceResult, RiskReport } from './types';
 
@@ -335,8 +336,8 @@ function parseBatchCsv(text: string): ParsedRow[] {
     if (c.length < 5) { fail('expected at least 5 columns (bond_id,coupon_rate,issue,maturity,...)'); continue; }
     const [bond_id, couponStr, issue, settlement, maturity, freqStr, dc] = c;
     if (!bond_id) { fail('missing bond_id'); continue; }
-    const coupon_rate = Number(couponStr);
-    if (!Number.isFinite(coupon_rate) || coupon_rate < 0 || coupon_rate > 1) { fail(`invalid coupon_rate '${couponStr}'`); continue; }
+    const coupon_rate = normalizeCouponRate(couponStr);
+    if (!Number.isFinite(coupon_rate) || coupon_rate < 0 || coupon_rate > 1) { fail(`invalid coupon_rate '${couponStr}' (use decimal 0.05 or percent 5)`); continue; }
     if (!isoDate(issue)) { fail(`invalid issue_date '${issue}'`); continue; }
     if (!isoDate(maturity)) { fail(`invalid maturity_date '${maturity}'`); continue; }
     if (settlement && !isoDate(settlement)) { fail(`invalid settlement_date '${settlement}'`); continue; }
