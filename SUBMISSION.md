@@ -1,10 +1,17 @@
 # Yubi Bond Pricing Engine — Submission
 
-**Submission Header:** Problem 1 — High-Precision Bond Pricing Engine  
+**Submission Header:** Problem 1 — High-Precision Bond Pricing Engine
+
 **Candidate Name:** PRABHU B
 
-**Institution & Roll Identifier:** Madras Institute of Technology, Anna University | 2023503545 
-**GitHub Repository Link:** https://github.com/Prabhu-B-26/yubi-bond-pricing-engine.git  
+**Degree:** B.E. Computer Science and Engineering
+
+**Institution:** Madras Institute of Technology, Anna University
+
+**Roll Number:** 2023503545
+
+**GitHub Repository Link:** https://github.com/Prabhu-B-26/yubi-bond-pricing-engine
+
 **Target Commit Hash:** `a38e8d3`
 
 ## 1. Problem Definition
