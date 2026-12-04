@@ -1,77 +1,125 @@
-# Submission — Yubi Bond Pricing Engine
+# Yubi Bond Pricing Engine — Submission
+
+**Submission Header:** Problem 1 — High-Precision Bond Pricing Engine  
+**Candidate Name:** PRABHU B
+**Institution & Roll Identifier:** Madras Institute of Technology, Anna University | 2023503545  
+**GitHub Repository Link:** [Your GitHub Repository URL]  
+**Target Commit Hash:** `02c439c`
 
 ## 1. Problem Definition
 
-Build a deterministic, high-precision bond pricing engine accepting arbitrary
-bond specifications and market data (flat yield or zero curve), computing
-schedules, clean/dirty prices, accrued interest, YTM, duration, convexity,
-DV01, scenario analysis, and demand elasticity — generalizing to unseen
-inputs, with no database or external services.
+Build a deterministic, high-precision bond pricing engine that accepts bond specifications and market data (flat yield or zero curve). It calculates coupon schedules, clean and dirty prices, accrued interest, YTM, duration, convexity, DV01, scenario analysis, and demand elasticity. The engine must support unseen inputs, follow financial conventions, and operate without databases or external services.
 
-## 2. Solution Approach / Use Case
+## 2. Solution Approach with Use Case
 
-A layered Python engine (`src/bond_engine`) implements six day-count
-conventions, backward coupon-schedule generation with irregular first/last
-coupons, street-convention periodic-compounding discounting, Brent-solved
-YTM, and closed-form risk analytics. A FastAPI backend exposes it; a React
-dashboard consumes it. QuantLib is used only for independent reference
-tests.
+The user enters bond details and market data. The engine validates inputs, generates coupon schedules, calculates cash flows, and applies discount factors to determine prices. It then computes YTM and risk measures. Users can also inspect cash flows, analyze yield scenarios and demand elasticity, and process multiple bonds through CSV/JSON input.
 
-## 3. UI
+A stateless in-memory design avoids database dependencies. Periodic street-convention discounting is used for flat yields, while zero curves use continuous compounding. Brent's method provides robust YTM solving. QuantLib is used for independent reference testing.
 
-React + TypeScript + Vite + Recharts dashboard with seven pages: Overview,
-Bond Pricing (form → clean/dirty/accrued), Cash-Flow Analysis (full table),
-Market Data (yield-curve and discount-factor charts), Risk Analytics
-(duration/convexity/DV01 + shock scenario chart), Demand Analytics
-(price–quantity scatter + elasticity estimates with assumptions), and Batch
-Processing (CSV/JSON upload + batch pricing + export). All values come from
-live API responses.
+## 3. User Interface Design
 
-## 4. Architecture / Technical Approach
+A React, TypeScript, Vite, and Recharts dashboard provides seven pages:
 
-FastAPI routes → services → pure-Python core (domain, conventions,
-schedules, market_data, pricing, analytics, data_loader). Pydantic schemas,
-consistent 422 error mapping, in-memory computation only. Docker + Compose
-serves API (python:3.11-slim) and frontend (node build → nginx).
+- **Overview:** Engine summary.
+- **Bond Pricing:** Bond inputs and clean/dirty prices.
+- **Cash-Flow Analysis:** Coupon and principal schedules.
+- **Market Data:** Yield curves and discount factors.
+- **Risk Analytics:** Duration, convexity, DV01, and yield scenarios.
+- **Demand Analytics:** Price–quantity analysis and elasticity.
+- **Batch Processing:** CSV/JSON pricing and result export.
 
-## 5. Invariants / Edge Cases
+Results are retrieved through live API responses.
 
-13 automated invariants: finite prices, single principal repayment, no
-duplicate dates, monotonic price–yield, clean+accrued=dirty, YTM round-trip
-(<1e-6), batch≡single, duration/DV01 vs repricing, day-count correctness.
-Edge cases: negative/zero face, bad coupons, inverted dates, settlement
-after maturity, unsupported bond types (rejected, not mispriced), NaN/inf
-yields, invalid curves (duplicates, unsorted, NaN), extreme short bonds.
+## 4. System Architecture & Technical Approach
 
-## 6. Empirical Benchmarks
+The architecture follows:
 
-Measured (`scripts/run_benchmarks.py`, Python 3.13, Win11): single pricing
-p50 ≈ 0.36 ms; YTM p50 ≈ 2.2 ms; risk analytics p50 ≈ 4.3 ms; batch of 100
-bonds ≈ 45 ms (~2,100 bonds/s). Full table in `docs/benchmark_report.md`.
-QuantLib reference: exact match on 30/360 US; ≤0.01 diff ACT/ACT ISDA;
-≤0.25 diff ACT/360 quarterly (documented discounting-methodology
-difference).
+**React Dashboard → FastAPI → Service Layer → Python Pricing Core**
 
-## 7. Tradeoffs / Scalability
+The core contains domain models, conventions, schedules, market data, pricing, analytics, and data-loading modules. Pydantic validates API inputs. Docker Compose runs the backend and frontend.
 
-Coupon-period discounting (street) vs QuantLib year-fraction discounting —
-chose street convention, documented. Stateless in-memory design means no
-persistence (per constraints) and horizontal scalability; batch is linear.
-Holiday calendars are approximations. Python float64 suffices at price
-scales ~1e2 with 1e-10 solver tolerance.
+For cash flows \(CF_i\), dirty price is:
 
-## 8. AI Audit Log
+\[
+P_{\text{dirty}}=\sum_{i=1}^{N}CF_iDF_i
+\]
 
-**Genuine mistake:** the enclosing-coupon-period lookup used
-`prev <= settlement <= next`, so a settlement exactly on a coupon date was
-assigned to the *ending* period — producing a full coupon of accrued
-interest (~2.49 instead of 0) and clean≠dirty−accrued errors. Detected by
-`test_par_bond_at_par_yield` and `test_settlement_on_coupon_date_zero_accrued`
-failing (clean price 95.02 vs expected ~100). Fixed by switching to
-`prev <= settlement < next` in the pricer, accrued-interest, and
-`current_period` helpers; both tests then passed and the QuantLib accrued
-comparison improved. A second real bug — analytical convexity initially
-used `Σt²·PV/(P(1+y/f)²)` with time in years, disagreeing with numerical
-convexity by ~9% — was caught by `test_convexity_analytical_vs_numerical`
-and corrected to the exact second derivative of the periodic discount
-factor.
+For flat yield \(y\), compounded \(f\) times annually:
+
+\[
+DF_i=\left(1+\frac{y}{f}\right)^{-n_i}
+\]
+
+For continuously compounded zero rate \(r(t_i)\):
+
+\[
+DF_i=e^{-r(t_i)t_i}
+\]
+
+Clean price:
+
+\[
+P_{\text{clean}}=P_{\text{dirty}}-AI
+\]
+
+YTM is solved using:
+
+\[
+P_{\text{dirty}}=\sum_{i=1}^{N}CF_i\left(1+\frac{y}{f}\right)^{-n_i}
+\]
+
+Macaulay duration and modified duration are:
+
+\[
+D_{\text{Mac}}=\frac{\sum_i t_iCF_iDF_i}{P_{\text{dirty}}}
+\qquad
+D_{\text{Mod}}=\frac{D_{\text{Mac}}}{1+y/f}
+\]
+
+Periodic-compounding convexity:
+
+\[
+C=\frac{1}{P_{\text{dirty}}}
+\sum_i\frac{CF_i n_i(n_i+1)}
+{f^2(1+y/f)^{n_i+2}}
+\]
+
+DV01:
+
+\[
+DV01=P(y)-P(y+0.0001)
+\]
+
+Python, NumPy, and SciPy support numerical calculations; FastAPI and Pydantic provide API validation; Pytest and Hypothesis support testing. Isolated, stateless calculations allow independent requests to be processed concurrently.
+
+## 5. Invariants, Concurrency & Edge Conditions
+
+Automated tests cover 13 pricing invariants, including finite prices, single principal repayment, unique cash-flow dates, monotonic price–yield behaviour, clean/dirty reconciliation, YTM round-trip error below \(10^{-6}\), batch/single equivalence, duration and DV01 consistency, and day-count correctness.
+
+Tested edge cases include invalid face values and coupons, inverted dates, settlement after maturity, unsupported bond types, NaN/inf yields, invalid curves, duplicate tenors, and extremely short bonds. Batch processing handles individual failures without stopping valid rows.
+
+## 6. Empirical Benchmarks & Performance Metrics
+
+Benchmarks were measured using `scripts/run_benchmarks.py` on Windows 11 with Python 3.13 and synthetic inputs.
+
+| Operation | Performance |
+|---|---:|
+| Single pricing (p50) | ~0.36 ms |
+| YTM solving (p50) | ~2.2 ms |
+| Risk analytics (p50) | ~4.3 ms |
+| Batch of 100 bonds | ~45 ms |
+| Approximate throughput | ~2,100 bonds/sec |
+
+Detailed results are in `docs/benchmark_report.md`. QuantLib comparisons showed an exact match for the tested 30/360 US case, differences up to 0.01 for ACT/ACT ISDA, and up to 0.25 for ACT/360 quarterly. These comparisons reflect the tested conventions and discounting methodologies.
+
+## 7. Trade-Off Analysis & Scalability Limits
+
+The engine prioritizes deterministic calculations over persistent storage. Periodic discounting may differ from year-fraction discounting used by reference libraries. At 10× workload, schedule generation, YTM solving, and risk calculations are expected CPU bottlenecks. Proposed improvements include vectorized calculations, optimized batch processing, bounded parallelism, and reusable curve-data caching. Holiday calendars are approximations; floating-rate, callable, and puttable bonds are unsupported.
+
+## 8. AI Assistance Audit Log
+
+**AI tools used:** Devin AI coding agent and ChatGPT for implementation assistance, debugging, and documentation.
+
+**Bug 1:** Coupon-period lookup initially used `prev <= settlement <= next`, assigning coupon-date settlements to the ending period and producing incorrect accrued interest (~2.49 instead of zero). Tests `test_par_bond_at_par_yield` and `test_settlement_on_coupon_date_zero_accrued` exposed the issue. Changing the condition to `prev <= settlement < next` fixed the affected tests.
+
+**Bug 2:** Analytical convexity initially disagreed with numerical convexity by approximately 9% because the periodic discount-factor derivative used an incorrect time exponent. The formula was corrected to the exact second derivative and checked using `test_convexity_analytical_vs_numerical`.
