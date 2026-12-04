@@ -7,6 +7,58 @@ clean/dirty prices, yield-to-maturity, duration, convexity, DV01, scenario
 analysis, and price elasticity of demand — all in memory, with no database
 and no external data providers.
 
+## Quick Start
+
+### Prerequisites
+- Docker Desktop (Windows/macOS) or Docker Engine (Linux)
+- Docker Compose
+- Internet connection for the initial build
+
+### Run the Application
+
+1. Clone the repository:
+
+   ```bash
+   git clone https://github.com/Prabhu-B-26/yubi-bond-pricing-engine.git
+   ```
+
+2. Navigate to the project directory:
+
+   ```bash
+   cd yubi-bond-pricing-engine
+   ```
+
+3. Build and start the application:
+
+   ```bash
+   docker compose up --build
+   ```
+
+4. Open the application:
+
+   | Service | URL |
+   |---|---|
+   | Frontend | http://localhost:5173 |
+   | Backend API | http://localhost:8000 |
+   | API Documentation | http://localhost:8000/docs |
+
+### Stop the Application
+
+Press `Ctrl + C`, then execute:
+
+```bash
+docker compose down
+```
+
+### Run Again
+
+After the initial build, start the application using:
+
+```bash
+docker compose up
+```
+
+Docker Compose builds and runs the frontend and backend services together. No manual Python or Node.js environment setup is required.
 ## Problem definition
 
 Given a bond specification (coupon, dates, frequency, day-count and
