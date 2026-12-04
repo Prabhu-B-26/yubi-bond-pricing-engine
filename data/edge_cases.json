@@ -1,0 +1,119 @@
+{
+  "description": "Edge-case bond specifications for validation testing",
+  "cases": [
+    {
+      "name": "negative_face",
+      "bond": {
+        "bond_id": "EDGE-NEG",
+        "face_value": -100,
+        "coupon_rate": 0.05,
+        "issue_date": "2020-01-01",
+        "settlement_date": "2024-01-01",
+        "maturity_date": "2030-01-01",
+        "coupon_frequency": 2,
+        "day_count": "ACT/ACT ISDA",
+        "business_day_convention": "Modified Following",
+        "calendar": "WeekendsOnly",
+        "first_coupon_date": "",
+        "last_coupon_date": "",
+        "currency": "USD",
+        "bond_type": "FixedRate"
+      }
+    },
+    {
+      "name": "bad_coupon",
+      "bond": {
+        "bond_id": "EDGE-CPN",
+        "face_value": 100.0,
+        "coupon_rate": -0.05,
+        "issue_date": "2020-01-01",
+        "settlement_date": "2024-01-01",
+        "maturity_date": "2030-01-01",
+        "coupon_frequency": 2,
+        "day_count": "ACT/ACT ISDA",
+        "business_day_convention": "Modified Following",
+        "calendar": "WeekendsOnly",
+        "first_coupon_date": "",
+        "last_coupon_date": "",
+        "currency": "USD",
+        "bond_type": "FixedRate"
+      }
+    },
+    {
+      "name": "maturity_before_issue",
+      "bond": {
+        "bond_id": "EDGE-MAT",
+        "face_value": 100.0,
+        "coupon_rate": 0.05,
+        "issue_date": "2030-01-01",
+        "settlement_date": "2024-01-01",
+        "maturity_date": "2020-01-01",
+        "coupon_frequency": 2,
+        "day_count": "ACT/ACT ISDA",
+        "business_day_convention": "Modified Following",
+        "calendar": "WeekendsOnly",
+        "first_coupon_date": "",
+        "last_coupon_date": "",
+        "currency": "USD",
+        "bond_type": "FixedRate"
+      }
+    },
+    {
+      "name": "settlement_after_maturity",
+      "bond": {
+        "bond_id": "EDGE-SET",
+        "face_value": 100.0,
+        "coupon_rate": 0.05,
+        "issue_date": "2020-01-01",
+        "settlement_date": "2026-01-01",
+        "maturity_date": "2025-01-01",
+        "coupon_frequency": 2,
+        "day_count": "ACT/ACT ISDA",
+        "business_day_convention": "Modified Following",
+        "calendar": "WeekendsOnly",
+        "first_coupon_date": "",
+        "last_coupon_date": "",
+        "currency": "USD",
+        "bond_type": "FixedRate"
+      }
+    },
+    {
+      "name": "unsupported_callable",
+      "bond": {
+        "bond_id": "EDGE-CALL",
+        "face_value": 100.0,
+        "coupon_rate": 0.05,
+        "issue_date": "2020-01-01",
+        "settlement_date": "2024-01-01",
+        "maturity_date": "2030-01-01",
+        "coupon_frequency": 2,
+        "day_count": "ACT/ACT ISDA",
+        "business_day_convention": "Modified Following",
+        "calendar": "WeekendsOnly",
+        "first_coupon_date": "",
+        "last_coupon_date": "",
+        "currency": "USD",
+        "bond_type": "Callable"
+      }
+    },
+    {
+      "name": "extreme_short",
+      "bond": {
+        "bond_id": "EDGE-SHORT",
+        "face_value": 100.0,
+        "coupon_rate": 0.25,
+        "issue_date": "2024-01-01",
+        "settlement_date": "2024-06-15",
+        "maturity_date": "2024-12-31",
+        "coupon_frequency": 12,
+        "day_count": "ACT/ACT ISDA",
+        "business_day_convention": "Modified Following",
+        "calendar": "WeekendsOnly",
+        "first_coupon_date": "",
+        "last_coupon_date": "",
+        "currency": "USD",
+        "bond_type": "FixedRate"
+      }
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "description": "SYNTHETIC curve - not real market data",
+  "points": [
+    {
+      "tenor_years": 0.25,
+      "zero_rate": 0.03348
+    },
+    {
+      "tenor_years": 0.5,
+      "zero_rate": 0.035376
+    },
+    {
+      "tenor_years": 1,
+      "zero_rate": 0.037929
+    },
+    {
+      "tenor_years": 2,
+      "zero_rate": 0.04037
+    },
+    {
+      "tenor_years": 3,
+      "zero_rate": 0.042054
+    },
+    {
+      "tenor_years": 5,
+      "zero_rate": 0.045628
+    },
+    {
+      "tenor_years": 7,
+      "zero_rate": 0.04678
+    },
+    {
+      "tenor_years": 10,
+      "zero_rate": 0.048628
+    },
+    {
+      "tenor_years": 15,
+      "zero_rate": 0.051625
+    },
+    {
+      "tenor_years": 20,
+      "zero_rate": 0.053387
+    },
+    {
+      "tenor_years": 30,
+      "zero_rate": 0.055841
+    }
+  ]
+}
