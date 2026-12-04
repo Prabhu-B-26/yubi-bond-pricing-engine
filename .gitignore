@@ -24,3 +24,4 @@ Thumbs.db
 
 # Benchmark artifacts
 benchmark_results.json
+.hypothesis/
