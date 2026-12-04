@@ -2,6 +2,29 @@ import type { BondSpec, CashflowRow, CurveInfo, ElasticityResult, PriceResult, R
 
 const BASE = '/api/v1';
 
+function formatErrorDetail(detail: unknown): string {
+  if (typeof detail === 'string') return detail;
+  if (Array.isArray(detail)) {
+    return detail
+      .map((d) => {
+        if (d && typeof d === 'object' && 'msg' in d) {
+          const loc = Array.isArray((d as { loc?: unknown }).loc)
+            ? (d as { loc: unknown[] }).loc.join('.')
+            : '';
+          return loc ? `${loc}: ${(d as { msg: string }).msg}` : (d as { msg: string }).msg;
+        }
+        return String(d);
+      })
+      .join('; ');
+  }
+  if (detail && typeof detail === 'object') {
+    const d = detail as { detail?: unknown; message?: string };
+    if (typeof d.detail === 'string') return d.detail;
+    if (typeof d.message === 'string') return d.message;
+  }
+  return 'Request failed';
+}
+
 async function post<T>(path: string, body: unknown): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
     method: 'POST',
@@ -10,7 +33,7 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: res.statusText }));
-    throw new Error(err.detail || `HTTP ${res.status}`);
+    throw new Error(formatErrorDetail(err.detail ?? err));
   }
   return res.json() as Promise<T>;
 }
@@ -25,10 +48,32 @@ export function priceBond(payload: PricePayload): Promise<PriceResult> {
   return post('/bonds/price', payload);
 }
 
-export function batchPrice(payload: { bonds: BondSpec[]; yield?: number }): Promise<{
+export interface BatchResultRow {
+  bond_id: string;
+  clean_price: number;
+  dirty_price: number;
+  accrued_interest: number;
+  yield_used: number | null;
+  num_cashflows: number;
+}
+
+export interface BatchErrorRow {
+  index: number;
+  bond_id: string;
+  error: string;
+}
+
+export interface BatchPriceResponse {
+  total: number;
   count: number;
-  results: { bond_id: string; clean_price: number; dirty_price: number; accrued_interest: number; num_cashflows: number }[];
-}> {
+  succeeded: number;
+  failed: number;
+  elapsed_ms: number;
+  results: BatchResultRow[];
+  errors: BatchErrorRow[];
+}
+
+export function batchPrice(payload: { bonds: BondSpec[]; yield?: number }): Promise<BatchPriceResponse> {
   return post('/bonds/batch-price', payload);
 }
 
@@ -61,7 +106,7 @@ export async function uploadFile(file: File): Promise<{ kind: string; count: num
   const res = await fetch(`${BASE}/data/upload`, { method: 'POST', body: fd });
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: res.statusText }));
-    throw new Error(err.detail || `HTTP ${res.status}`);
+    throw new Error(formatErrorDetail(err.detail ?? err));
   }
   return res.json();
 }

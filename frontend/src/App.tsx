@@ -315,24 +315,66 @@ function ElasticityPage({ result, setResult, run }: { result: ElasticityResult |
   );
 }
 
+interface ParsedRow {
+  bond?: BondSpec;
+  error?: string;
+  raw: string;
+}
+
+function parseBatchCsv(text: string): ParsedRow[] {
+  const lines = text.split('\n').map((l) => l.trim()).filter((l) => l.length > 0);
+  if (lines.length === 0) return [];
+  // skip header row if present (contains column names, not a date-led row)
+  const start = /bond_?id|coupon/i.test(lines[0]) && !/^\d{4}-\d{2}-\d{2}/.test(lines[0]) ? 1 : 0;
+  const out: ParsedRow[] = [];
+  const isoDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
+  for (let i = start; i < lines.length; i++) {
+    const raw = lines[i];
+    const c = raw.split(',').map((x) => x.trim());
+    const fail = (msg: string) => out.push({ error: `row ${i + 1}: ${msg}`, raw });
+    if (c.length < 5) { fail('expected at least 5 columns (bond_id,coupon_rate,issue,maturity,...)'); continue; }
+    const [bond_id, couponStr, issue, settlement, maturity, freqStr, dc] = c;
+    if (!bond_id) { fail('missing bond_id'); continue; }
+    const coupon_rate = Number(couponStr);
+    if (!Number.isFinite(coupon_rate) || coupon_rate < 0 || coupon_rate > 1) { fail(`invalid coupon_rate '${couponStr}'`); continue; }
+    if (!isoDate(issue)) { fail(`invalid issue_date '${issue}'`); continue; }
+    if (!isoDate(maturity)) { fail(`invalid maturity_date '${maturity}'`); continue; }
+    if (settlement && !isoDate(settlement)) { fail(`invalid settlement_date '${settlement}'`); continue; }
+    const coupon_frequency = freqStr ? Number(freqStr) : 2;
+    if (![1, 2, 4, 12].includes(coupon_frequency)) { fail(`invalid coupon_frequency '${freqStr}'`); continue; }
+    out.push({
+      raw,
+      bond: {
+        bond_id, face_value: 100, coupon_rate,
+        issue_date: issue, settlement_date: settlement || null, maturity_date: maturity,
+        coupon_frequency, day_count: dc || 'ACT/ACT ISDA',
+        business_day_convention: 'Modified Following', calendar: 'WeekendsOnly',
+        currency: 'USD', bond_type: coupon_rate === 0 ? 'ZeroCoupon' : 'FixedRate',
+      } as BondSpec,
+    });
+  }
+  return out;
+}
+
 function BatchPage({ run }: { run: (f: () => Promise<void>) => void }) {
-  const [result, setResult] = useState<{ count: number; results: { bond_id: string; clean_price: number; dirty_price: number; accrued_interest: number; num_cashflows: number }[] } | null>(null);
+  const [result, setResult] = useState<api.BatchPriceResponse | null>(null);
+  const [parseErrors, setParseErrors] = useState<string[]>([]);
   const [fileName, setFileName] = useState('');
   const [yieldPct, setYieldPct] = useState('5.0');
   const [csvText, setCsvText] = useState('');
 
   const priceRows = () => run(async () => {
-    const rows = csvText.trim().split('\n').slice(1).map((l) => {
-      const c = l.split(',');
-      return {
-        bond_id: c[0], face_value: 100, coupon_rate: +c[1],
-        issue_date: c[2], settlement_date: c[3] || null, maturity_date: c[4],
-        coupon_frequency: +c[5] || 2, day_count: c[6] || 'ACT/ACT ISDA',
-        business_day_convention: 'Modified Following', calendar: 'WeekendsOnly',
-        currency: 'USD', bond_type: (+c[1] === 0 ? 'ZeroCoupon' : 'FixedRate'),
-      } as BondSpec;
-    });
-    setResult(await api.batchPrice({ bonds: rows, yield: parseFloat(yieldPct) / 100 }));
+    const parsed = parseBatchCsv(csvText);
+    const valid = parsed.filter((p) => p.bond).map((p) => p.bond as BondSpec);
+    const rowErrors = parsed.filter((p) => p.error).map((p) => p.error as string);
+    setParseErrors(rowErrors);
+    if (valid.length === 0) {
+      setResult(null);
+      return;
+    }
+    const res = await api.batchPrice({ bonds: valid, yield: parseFloat(yieldPct) / 100 });
+    // merge client-side parse errors into the error list for a single view
+    setResult({ ...res, errors: [...res.errors, ...rowErrors.map((e, i) => ({ index: -1 - i, bond_id: '', error: e }))] });
   });
 
   return (
@@ -357,20 +399,41 @@ function BatchPage({ run }: { run: (f: () => Promise<void>) => void }) {
         {fileName && <p className="muted">Last upload: {fileName}</p>}
       </div>
       {result && (
-        <div className="card" style={{ marginTop: 16, overflowX: 'auto' }}>
-          <h3>Results ({result.count} bonds)</h3>
-          <table>
-            <thead><tr><th>Bond</th><th>Clean</th><th>Dirty</th><th>Accrued</th><th>Cashflows</th></tr></thead>
-            <tbody>
-              {result.results.map((r) => (
-                <tr key={r.bond_id}>
-                  <td>{r.bond_id}</td><td>{fmt(r.clean_price, 4)}</td>
-                  <td>{fmt(r.dirty_price, 4)}</td><td>{fmt(r.accrued_interest, 4)}</td>
-                  <td>{r.num_cashflows}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div style={{ marginTop: 16 }}>
+          <div className="grid grid-3">
+            <div className="card"><h3>Total Bonds</h3><div className="kpi">{result.total}</div></div>
+            <div className="card"><h3>Succeeded</h3><div className="kpi" style={{ color: 'var(--green)' }}>{result.succeeded}</div></div>
+            <div className="card"><h3>Failed</h3><div className="kpi" style={{ color: result.failed > 0 ? 'var(--red)' : 'var(--text)' }}>{result.failed}</div></div>
+          </div>
+          <p className="muted" style={{ marginTop: 8 }}>Processed in {fmt(result.elapsed_ms, 1)} ms{parseErrors.length > 0 ? ` · ${parseErrors.length} row(s) skipped client-side` : ''}</p>
+          {result.results.length > 0 && (
+            <div className="card" style={{ marginTop: 8, overflowX: 'auto' }}>
+              <h3>Results</h3>
+              <table>
+                <thead><tr><th>Bond</th><th>Clean</th><th>Dirty</th><th>Accrued</th><th>Yield</th><th>Cashflows</th></tr></thead>
+                <tbody>
+                  {result.results.map((r) => (
+                    <tr key={r.bond_id}>
+                      <td>{r.bond_id}</td><td>{fmt(r.clean_price, 4)}</td>
+                      <td>{fmt(r.dirty_price, 4)}</td><td>{fmt(r.accrued_interest, 4)}</td>
+                      <td>{r.yield_used === null ? '—' : `${fmt(r.yield_used * 100, 3)}%`}</td>
+                      <td>{r.num_cashflows}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {result.errors.length > 0 && (
+            <div className="card" style={{ marginTop: 8 }}>
+              <h3>Errors</h3>
+              <ul className="muted" style={{ margin: 0, paddingLeft: 18 }}>
+                {result.errors.map((e, i) => (
+                  <li key={i}>{e.bond_id ? `${e.bond_id}: ` : ''}{e.error}</li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       )}
     </div>

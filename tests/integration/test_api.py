@@ -68,7 +68,46 @@ def test_batch_price():
     payload = {"bonds": [BOND, dict(BOND, bond_id="B2")], "yield": 0.045}
     r = client.post("/api/v1/bonds/batch-price", json=payload)
     assert r.status_code == 200
-    assert r.json()["count"] == 2
+    body = r.json()
+    assert body["count"] == 2
+    assert body["succeeded"] == 2
+    assert body["failed"] == 0
+    assert body["total"] == 2
+    assert body["elapsed_ms"] >= 0
+    assert "yield_used" in body["results"][0]
+
+
+def test_batch_price_partial_failure():
+    """A domain-invalid bond (maturity before issue) fails only its own row."""
+    bad = dict(BOND, bond_id="BAD", maturity_date="2019-01-01")
+    r = client.post("/api/v1/bonds/batch-price", json={"bonds": [BOND, bad], "yield": 0.045})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["succeeded"] == 1
+    assert body["failed"] == 1
+    assert body["results"][0]["bond_id"] == BOND["bond_id"]
+    assert body["errors"][0]["bond_id"] == "BAD"
+    assert "maturity" in body["errors"][0]["error"].lower()
+
+
+def test_batch_price_all_fail():
+    bad1 = dict(BOND, bond_id="B1", maturity_date="2019-01-01")
+    bad2 = dict(BOND, bond_id="B2", coupon_frequency=3)
+    r = client.post("/api/v1/bonds/batch-price", json={"bonds": [bad1, bad2], "yield": 0.045})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["succeeded"] == 0
+    assert body["failed"] == 2
+    assert len(body["errors"]) == 2
+
+
+def test_batch_price_schema_invalid_returns_422_with_detail():
+    """Pydantic-level failures reject the request; detail must be parseable."""
+    bad = dict(BOND, coupon_rate=-0.5)
+    r = client.post("/api/v1/bonds/batch-price", json={"bonds": [bad], "yield": 0.045})
+    assert r.status_code == 422
+    detail = r.json()["detail"]
+    assert isinstance(detail, list) and "msg" in detail[0]
 
 
 def test_cashflows_endpoint():

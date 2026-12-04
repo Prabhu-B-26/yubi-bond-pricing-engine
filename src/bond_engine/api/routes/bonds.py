@@ -65,26 +65,45 @@ def price_bond_endpoint(req: PriceRequest):
 
 @router.post("/bonds/batch-price")
 def batch_price_endpoint(req: BatchPriceRequest):
-    try:
-        bonds = [spec_to_bond(b) for b in req.bonds]
-        y, pts = _resolve_yield_and_curve(req)
-        results = pricing_service.price_batch(bonds, annual_yield=y, curve_points=pts)
-        return {
-            "count": len(results),
-            "results": [
+    """Price a batch of bonds.
+
+    Each bond is priced independently: domain-level failures are collected
+    per record in `errors` instead of failing the whole request. Schema-level
+    (pydantic) failures still reject the request with 422.
+    """
+    import time
+
+    t0 = time.perf_counter()
+    y, pts = _resolve_yield_and_curve(req)
+    results = []
+    errors = []
+    for idx, spec in enumerate(req.bonds):
+        try:
+            bond = spec_to_bond(spec)
+            resp = pricing_service.price_single(bond, annual_yield=y, curve_points=pts)
+            p = resp.price
+            results.append(
                 {
-                    "bond_id": r.price.bond_id,
-                    "clean_price": round(r.price.clean_price, 10),
-                    "dirty_price": round(r.price.dirty_price, 10),
-                    "accrued_interest": round(r.price.accrued_interest, 10),
-                    "num_cashflows": r.price.num_cashflows,
+                    "bond_id": p.bond_id,
+                    "clean_price": round(p.clean_price, 10),
+                    "dirty_price": round(p.dirty_price, 10),
+                    "accrued_interest": round(p.accrued_interest, 10),
+                    "yield_used": p.yield_used,
+                    "num_cashflows": p.num_cashflows,
                 }
-                for r in results
-            ],
-            "errors": [],
-        }
-    except (BondEngineError, ValueError) as exc:
-        raise HTTPException(status_code=422, detail=str(exc))
+            )
+        except (BondEngineError, ValueError) as exc:
+            errors.append({"index": idx, "bond_id": spec.bond_id, "error": str(exc)})
+    elapsed_ms = (time.perf_counter() - t0) * 1000.0
+    return {
+        "total": len(req.bonds),
+        "count": len(results),
+        "succeeded": len(results),
+        "failed": len(errors),
+        "elapsed_ms": round(elapsed_ms, 3),
+        "results": results,
+        "errors": errors,
+    }
 
 
 @router.post("/bonds/cashflows")
